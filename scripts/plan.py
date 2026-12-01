@@ -3,8 +3,12 @@
 import json
 import os
 import re
-import subprocess
-from urllib.parse import quote
+import random
+import sys
+import time
+from http.client import IncompleteRead, RemoteDisconnected
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 from tailscale_patch import build_fingerprint, dependency_version, select_variant
@@ -51,19 +55,52 @@ def select_release(releases, channel, requested=""):
     return max(qualifying, key=lambda release: version_key(release["tag_name"]))
 
 
-def gh(*args):
-    result = subprocess.run(["gh", "api", *args], text=True, encoding="utf-8", capture_output=True)
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip())
-    return result.stdout
+def read_url(request):
+    """Retry complete GET reads; never return a partially received response."""
+    for attempt in range(4):
+        try:
+            with urlopen(request, timeout=20) as response:
+                return response.read()
+        except HTTPError as error:
+            if error.code not in (408, 429, 500, 502, 503, 504) or attempt == 3:
+                raise
+            retry_after = error.headers.get("Retry-After", "") if error.headers else ""
+            delay = min(30, int(retry_after)) if retry_after.isdecimal() else 2 ** (attempt + 1)
+            reason = f"HTTP {error.code}"
+            error.close()
+        except (URLError, TimeoutError, ConnectionError, IncompleteRead, RemoteDisconnected) as error:
+            if attempt == 3:
+                raise
+            delay = 2 ** (attempt + 1)
+            reason = type(error).__name__
+        delay += random.uniform(0, 0.5)
+        print(f"GET {request.full_url}: {reason}; retry {attempt + 1}/3 in {delay:.1f}s", file=sys.stderr)
+        time.sleep(delay)
+
+
+def github_json(url):
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "SFW-patched-builds"}
+    # Never attach the API token to raw content or other hosts.
+    if urlsplit(url).hostname == "api.github.com" and os.environ.get("GH_TOKEN"):
+        headers["Authorization"] = f"Bearer {os.environ['GH_TOKEN']}"
+    return json.loads(read_url(Request(url, headers=headers)))
 
 
 def upstream(endpoint):
-    request = Request(f"https://api.github.com/repos/{UPSTREAM}/{endpoint}", headers={
-        "Accept": "application/vnd.github+json", "User-Agent": "SFW-patched-builds",
-    })
-    with urlopen(request, timeout=30) as response:
-        return json.load(response)
+    return github_json(f"https://api.github.com/repos/{UPSTREAM}/{endpoint}")
+
+
+def published_tags():
+    tags = []
+    page = 1
+    while True:
+        releases = github_json(
+            f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/releases?per_page=100&page={page}"
+        )
+        tags.extend(release["tag_name"] for release in releases if not release["draft"])
+        if len(releases) < 100:
+            return tags
+        page += 1
 
 
 def plan_release(selected, published_tags):
@@ -75,8 +112,7 @@ def plan_release(selected, published_tags):
         f"https://raw.githubusercontent.com/{UPSTREAM}/{commit}/go.mod",
         headers={"User-Agent": "SFW-patched-builds"},
     )
-    with urlopen(request, timeout=30) as response:
-        tailscale_version = dependency_version(response.read().decode("utf-8"))
+    tailscale_version = dependency_version(read_url(request).decode("utf-8"))
     variant = select_variant(tailscale_version)
     release_tag = f"sfw-{tag}-pr12-{build_fingerprint(variant)}-{commit[:8]}-auto1"
     return {
@@ -103,11 +139,7 @@ def main():
     if selected is None:
         outputs = {"build": "false", "reason": "No matching published SFW x64 installer"}
     else:
-        published_tags = gh(
-            f"repos/{os.environ['GITHUB_REPOSITORY']}/releases?per_page=100",
-            "--paginate", "--jq", '.[] | select(.draft == false) | .tag_name',
-        ).splitlines()
-        outputs = plan_release(selected, published_tags)
+        outputs = plan_release(selected, published_tags())
     outputs["channel"] = channel
     print(json.dumps(outputs))
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:

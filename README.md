@@ -4,6 +4,8 @@
 
 [下载页面](https://github.com/stellar-gemini/sfw-patched-builds/releases)同时跟踪官方稳定版和预览版。GitHub Actions 每 6 小时分别检查两个频道中最新且带有官方 SFW x64 安装包的版本；两边独立构建，一边失败不会阻止另一边发布。预览版标为 Pre-release，不取代稳定版的 Latest。也可以在 [Actions](https://github.com/stellar-gemini/sfw-patched-builds/actions/workflows/windows.yml) 手动运行：版本标签留空时检查两个频道，填写标签（例如 `v1.15.0-alpha.14`）时只处理该版本。
 
+版本检查使用 Actions token 读取 GitHub API，避免匿名请求限流。遇到 504 等临时服务错误、超时或响应传输中断时，单次读取最多尝试 4 次，按约 2、4、8 秒退避；持续失败仍会使任务失败。
+
 从发行页下载 `SFW-<版本>-x64-pr12.exe`。**安装和使用 SFW 无需先导入证书。** SFW 接受有效的自签名代码签名证书，并检查 GUI、daemon 和应用内更新安装包的签名者是否一致。Windows 仍可能提示发布者不受信任，能否运行安装包取决于本机策略。[SFW 签名验证源码](https://github.com/SagerNet/sing-box/blob/v1.14.4/experimental/boxdd/authenticode_windows.go#L50)
 
 安装前可用 `Get-FileHash -Algorithm SHA256 -LiteralPath <安装包>` 计算安装包的 SHA-256，并与同一发行页的 `SHA256SUMS.txt` 对照。随包提供的 `SFW-Patched-Code-Signing.cer` 是公开签名证书，可用下文指纹核对。

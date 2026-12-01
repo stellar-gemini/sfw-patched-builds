@@ -88,7 +88,7 @@ class ReleasePlanTest(unittest.TestCase):
             with patch.dict(os.environ, {
                 "REQUESTED_TAG": "", "RELEASE_CHANNEL": "preview", "GITHUB_OUTPUT": str(output),
             }), patch.object(plan, "upstream", return_value=[release("v1.14.5")]), patch.object(
-                plan, "gh"
+                plan, "published_tags"
             ) as gh, patch("sys.stdout", new_callable=io.StringIO) as stdout:
                 plan.main()
             gh.assert_not_called()
