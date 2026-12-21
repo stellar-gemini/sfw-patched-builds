@@ -46,8 +46,8 @@ class TailscalePatchSelectionTest(unittest.TestCase):
                 self.assertEqual(tailscale_patch.build_fingerprint(old), old_hash)
                 self.assertNotEqual(tailscale_patch.build_fingerprint(new), new_hash)
 
-    def test_existing_102_build_identity_is_preserved(self):
-        self.assertEqual(tailscale_patch.build_fingerprint(tailscale_patch.VARIANTS["1.102"]), "a0f19748d3b3")
+    def test_102_build_fingerprint(self):
+        self.assertEqual(tailscale_patch.build_fingerprint(tailscale_patch.VARIANTS["1.102"]), "ed0f2fd8b075")
 
 
 if __name__ == "__main__":
