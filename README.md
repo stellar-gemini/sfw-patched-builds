@@ -2,7 +2,7 @@
 
 这是基于官方 sing-box 发布版的自用 Windows 客户端，包含 [SagerNet/tailscale PR #12](https://github.com/SagerNet/tailscale/pull/12) 的 UDP 绑定恢复修复。
 
-[下载页面](https://github.com/stellar-gemini/sfw-patched-builds/releases)同时跟踪官方稳定版和预览版。GitHub Actions 每 6 小时分别检查两个频道中最新且带有官方 SFW x64 安装包的版本；两边独立构建，一边失败不会阻止另一边发布。预览版标为 Pre-release，不取代稳定版的 Latest。也可以在 [Actions](https://github.com/stellar-gemini/sfw-patched-builds/actions/workflows/windows.yml) 手动运行：版本标签留空时检查两个频道，填写标签（例如 `v1.15.0-alpha.14`）时只处理该版本。
+[下载页面](https://github.com/stellar-gemini/sfw-patched-builds/releases)目前只自动跟踪官方稳定版。GitHub Actions 每 6 小时检查最新的稳定版 SFW x64 安装包。预览版自动构建暂时停用，等待适配 sing-tailscale。预览版标为 Pre-release，不取代稳定版的 Latest。也可以在 [Actions](https://github.com/stellar-gemini/sfw-patched-builds/actions/workflows/windows.yml) 手动运行：版本标签留空时只检查稳定版，填写标签（例如 `v1.15.0-alpha.14`）时只处理该版本。
 
 版本检查使用 Actions token 读取 GitHub API，避免匿名请求限流。遇到 504 等临时服务错误、超时或响应传输中断时，单次读取最多尝试 4 次，按约 2、4、8 秒退避；持续失败仍会使任务失败。
 

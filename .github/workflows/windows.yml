@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Published sing-box tag. Blank follows both stable and preview SFW x64 releases.'
+        description: 'Published sing-box tag. Blank follows the latest stable SFW x64 release.'
         type: string
         required: false
 
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        channel: ${{ fromJSON(inputs.tag && '["manual"]' || '["stable", "preview"]') }}
+        channel: ${{ fromJSON(inputs.tag && '["manual"]' || '["stable"]') }}
     uses: ./.github/workflows/windows-release.yml
     with:
       tag: ${{ inputs.tag }}
